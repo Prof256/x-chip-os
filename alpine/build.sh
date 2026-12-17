@@ -81,6 +81,9 @@ chroot "$ROOTFS" addgroup chip netdev
 install -Dm644 firmware/rtw88/rtw8723b_fw.bin "$ROOTFS"/lib/firmware/rtw88/rtw8723b_fw.bin
 install -Dm644 firmware/LICENCE.rtlwifi_firmware.txt "$ROOTFS"/lib/firmware/LICENCE.rtlwifi_firmware.txt
 
+# --- USB RNDIS gadget -------------------------------------------------------
+install -Dm755 usb-rndis.init "$ROOTFS"/etc/init.d/usb-rndis
+
 # --- serial console --------------------------------------------------------
 # OpenRC doesn't auto-spawn a getty from the kernel `console=` cmdline the way
 # systemd does, so ttyS0 needs wiring up explicitly even though the kernel
@@ -95,7 +98,7 @@ for svc in modules sysctl hostname bootmisc syslog swclock seedrng; do chroot "$
 # TLS cert -- e.g. `apk update` against dl-cdn -- reads as not trusted. It
 # keeps retrying until wifi is up; swclock then carries the synced time across
 # reboots.
-for svc in dbus connman sshd ntpd local; do chroot "$ROOTFS" rc-update add "$svc" default; done
+for svc in dbus connman sshd ntpd local usb-rndis; do chroot "$ROOTFS" rc-update add "$svc" default; done
 for svc in mount-ro killprocs savecache; do chroot "$ROOTFS" rc-update add "$svc" shutdown; done
 
 # --- boot.scr ----------------------------------------------------------
