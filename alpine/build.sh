@@ -34,8 +34,9 @@ install -Dm644 /tmp/repositories "$ROOTFS"/etc/apk/repositories
 
 # --keys-dir: a fresh --root has no trusted keys of its own yet (the
 # alpine-keys package, which would normally provide them) -- point at the
-# build container's own already-trusted keys (from its alpine:3.24 base image)
-# instead of disabling verification. Real Alpine keys land in the new root normally as
+# build container's own
+# already-trusted keys (from its alpine:3.24 base image) instead of
+# disabling verification. Real Alpine keys land in the new root normally as
 # part of installing alpine-base/alpine-keys.
 apk add --root "$ROOTFS" --repositories-file /tmp/repositories \
     --keys-dir /etc/apk/keys \
