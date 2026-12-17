@@ -90,8 +90,6 @@ sed -i '/^#ttyS0::respawn/c\ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' "$
 # --- services --------------------------------------------------------------
 for svc in devfs dmesg mdev hwdrivers; do chroot "$ROOTFS" rc-update add "$svc" sysinit; done
 for svc in modules sysctl hostname bootmisc syslog swclock seedrng; do chroot "$ROOTFS" rc-update add "$svc" boot; done
-# OpenRC's modules service reads /etc/modules at boot; preload the USB serial
-# gadget so it is available immediately after startup.
 printf '%s\n' g_serial >> "$ROOTFS"/etc/modules
 # ntpd (busybox's, from busybox-openrc): the CHIP has no RTC, so without it
 # the clock starts wherever swclock left it (1970 on a fresh flash) and every
