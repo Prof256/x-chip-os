@@ -28,16 +28,16 @@ EOF
 # Carry the same repositories file into the image so on-device `apk
 # upgrade`/`apk add` keep working. We never list a kernel package here, and
 # our own linux-chip.apk isn't served by any repository (it's a bare file
-# install below) -- so `apk upgrade` has nothing matching to swap it for and
+# install below) -- so `apk upgrade` has nothing matching to swap for and
 # leaves it alone.
 install -Dm644 /tmp/repositories "$ROOTFS"/etc/apk/repositories
 
 # --keys-dir: a fresh --root has no trusted keys of its own yet (the
-# alpine-keys package, which would normally provide them, is one of the
-# things we're about to install) -- point at the build container's own
-# already-trusted keys (from its alpine:3.24 base image) instead of
-# disabling verification. Real Alpine keys land in the new root normally as
-# part of installing alpine-base/alpine-keys.
+# alpine-keys package, which would normally provide them, is one of the things
+# we're about to install) -- point at the build container's own already-
+# trusted keys (from the build container's alpine:3.24 base image) instead
+# of disabling verification. Real Alpine keys land in the new root normally
+# as part of installing alpine-base/alpine-keys.
 apk add --root "$ROOTFS" --repositories-file /tmp/repositories \
     --keys-dir /etc/apk/keys \
     --update-cache --initdb \
@@ -90,6 +90,9 @@ sed -i '/^#ttyS0::respawn/c\ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' "$
 # --- services --------------------------------------------------------------
 for svc in devfs dmesg mdev hwdrivers; do chroot "$ROOTFS" rc-update add "$svc" sysinit; done
 for svc in modules sysctl hostname bootmisc syslog swclock seedrng; do chroot "$ROOTFS" rc-update add "$svc" boot; done
+# OpenRC's modules service reads /etc/modules at boot; preload the USB serial
+# gadget so it is available immediately after startup.
+printf '%s\n' g_serial >> "$ROOTFS"/etc/modules
 # ntpd (busybox's, from busybox-openrc): the CHIP has no RTC, so without it
 # the clock starts wherever swclock left it (1970 on a fresh flash) and every
 # TLS cert -- e.g. `apk update` against dl-cdn -- reads as not trusted. It
