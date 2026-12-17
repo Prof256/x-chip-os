@@ -1,0 +1,73 @@
+name: release-alpine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-alpine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable arm/v7 emulation
+        uses: docker/setup-qemu-action@v3
+
+      - name: Compute kernel hash tag
+        id: kver
+        run: |
+          HASH="${{ hashFiles('kernel/APKBUILD', 'kernel/nand.cfg', 'kernel/*.patch', 'kernel/Dockerfile', 'kernel/build-apk.sh') }}"
+          echo "tag=kernel-${HASH:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: Check for matching prebuilt kernel release
+        id: check-kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.kver.outputs.tag }}
+        run: |
+          mkdir -p kernel/out
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Found matching kernel release ($TAG), downloading..."
+            gh release download "$TAG" -p "*.apk" -D kernel/out/
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Kernel files changed or no release found for $TAG, building..."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build linux-chip apk
+        if: steps.check-kernel.outputs.found != 'true'
+        run: make -C kernel
+
+      - name: Save kernel apk to permanent release
+        if: steps.check-kernel.outputs.found != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.kver.outputs.tag }}
+          name: Prebuilt Kernel (${{ steps.kver.outputs.tag }})
+          body: Permanent storage for compiled linux-chip kernel APKs matching hash ${{ steps.kver.outputs.tag }}.
+          files: kernel/out/*.apk
+          make_latest: false
+
+      - name: Build alpine rootfs
+        run: make -C alpine
+
+      - name: Upload rootfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-rootfs
+          path: alpine/alpine-rootfs.tar.gz
+
+      - name: Compute version tag
+        id: ver
+        run: echo "tag=alpine-$(date -u +'%Y.%m.%d-%H%M%S')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Alpine release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          files: alpine/alpine-rootfs.tar.gz
+          make_latest: true
