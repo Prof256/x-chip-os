@@ -79,26 +79,30 @@ whenever new kernel `.debs` are built.
 
 ## Alpine USB gadget
 
-The Alpine image installs two OpenRC USB gadget services: `usb-rndis` (enabled
-by default) and `usb-ncm`. Each exposes ACM serial alongside its network
+The Alpine image installs two OpenRC USB gadget services: `usb-ncm` (enabled
+by default) and `usb-rndis`. Each exposes ACM serial alongside its network
 function, so the host gets a serial port (`/dev/ttyGS0` on the CHIP) and a
 network interface. The serial port provides a login prompt; the default
 network-side address is `192.168.7.2/24`.
 
-The services use the same USB device controller and cannot run together. To
-switch from RNDIS to NCM, stop and disable RNDIS, then enable and start NCM:
+The services use the same USB device controller and cannot run together. Run the following commands to
+switch between the two services.
 
+Switch to RNDIS:
+```
+rc-service usb-ncm stop
+rc-update del usb-ncm default
+rc-update add usb-rndis default
+rc-service usb-rndis start
+```
+
+Switch to NCM:
 ```
 rc-service usb-rndis stop
 rc-update del usb-rndis default
 rc-update add usb-ncm default
 rc-service usb-ncm start
 ```
-
-Reverse those service names to switch back. The kernel needs configfs gadget
-support and built-in ACM, RNDIS, and NCM functions (`CONFIG_USB_CONFIGFS`,
-`CONFIG_USB_CONFIGFS_ACM`, `CONFIG_USB_CONFIGFS_RNDIS`, and
-`CONFIG_USB_CONFIGFS_NCM`).
 
 ## gui flavor
 
