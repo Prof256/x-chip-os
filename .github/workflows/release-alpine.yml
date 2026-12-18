@@ -1,4 +1,4 @@
-name: release-alpine-kernel
+name: release-alpine
 
 on:
   workflow_dispatch:
