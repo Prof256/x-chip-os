@@ -82,8 +82,9 @@ whenever new kernel `.debs` are built.
 The Alpine image installs two OpenRC USB gadget services: `usb-ncm` (enabled
 by default) and `usb-rndis`. Each exposes ACM serial alongside its network
 function, so the host gets a serial port (`/dev/ttyGS0` on the CHIP) and a
-network interface. The serial port provides a login prompt; the default
-network-side address is `192.168.7.2/24`.
+network interface. The serial port provides a login prompt. Both network
+functions start BusyBox `udhcpd`, which leases `192.168.7.1/24` to the
+connected computer; the CHIP uses `192.168.7.2/24`.
 
 The services use the same USB device controller and cannot run together. Run the following commands to
 switch between the two services.

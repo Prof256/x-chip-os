@@ -78,9 +78,9 @@ setup_gadget() {
 	iface=$(cat "$gadget/functions/rndis.usb0/ifname") || return 1
 	[ -n "$iface" ] || return 1
 
-	# Without a DHCP server, configure the peer as 192.168.7.1/24.
 	ip link set dev "$iface" up &&
-	ip address replace 192.168.7.2/24 dev "$iface"
+	ip address replace 192.168.7.2/24 dev "$iface" &&
+	rc-service usb-dhcpd start
 }
 
 start() {
@@ -96,6 +96,9 @@ start() {
 
 stop() {
 	ebegin "Stopping USB RNDIS gadget"
+	if rc-service usb-dhcpd status >/dev/null 2>&1; then
+		rc-service usb-dhcpd stop || { eend 1; return 1; }
+	fi
 	if [ -L "$gadget/configs/c.1/rndis.usb0" ]; then
 		if [ -e "$gadget/functions/rndis.usb0/ifname" ]; then
 			iface=$(cat "$gadget/functions/rndis.usb0/ifname")
