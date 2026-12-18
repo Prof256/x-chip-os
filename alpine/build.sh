@@ -81,14 +81,17 @@ chroot "$ROOTFS" addgroup chip netdev
 install -Dm644 firmware/rtw88/rtw8723b_fw.bin "$ROOTFS"/lib/firmware/rtw88/rtw8723b_fw.bin
 install -Dm644 firmware/LICENCE.rtlwifi_firmware.txt "$ROOTFS"/lib/firmware/LICENCE.rtlwifi_firmware.txt
 
-# --- USB RNDIS gadget -------------------------------------------------------
+# --- USB gadget services ----------------------------------------------------
 install -Dm755 usb-rndis.init "$ROOTFS"/etc/init.d/usb-rndis
+install -Dm755 usb-ncm.init "$ROOTFS"/etc/init.d/usb-ncm
 
 # --- serial console --------------------------------------------------------
 # OpenRC doesn't auto-spawn a getty from the kernel `console=` cmdline the way
 # systemd does, so ttyS0 needs wiring up explicitly even though the kernel
-# also has a composite-out fbcon (tty1 already has a getty by default).
+# also has a composite-out fbcon (tty1 already has a getty by default). ttyGS0
+# is the ACM gadget serial port exposed by either USB network service.
 sed -i '/^#ttyS0::respawn/c\ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' "$ROOTFS"/etc/inittab
+printf '%s\n' 'ttyGS0::respawn:/sbin/getty -L 115200 ttyGS0 vt100' >> "$ROOTFS"/etc/inittab
 
 # --- services --------------------------------------------------------------
 for svc in devfs dmesg mdev hwdrivers; do chroot "$ROOTFS" rc-update add "$svc" sysinit; done
