@@ -21,9 +21,24 @@ setup_gadget() {
 	mountpoint -q /sys/kernel/config || mount -t configfs configfs /sys/kernel/config || return 1
 
 	mkdir -p "$gadget" || return 1
+	bound=$(cat "$gadget/UDC") || return 1
+	if [ -n "$bound" ]; then
+		eerror "USB gadget is already bound to $bound"
+		return 1
+	fi
+
 	mkdir -p "$gadget/strings/0x409" || return 1
 	mkdir -p "$gadget/configs/c.1/strings/0x409" || return 1
+
+	for function in rndis.usb0 ncm.usb0 acm.usb0; do
+		rm -f "$gadget/configs/c.1/$function" || return 1
+		if [ -d "$gadget/functions/$function" ]; then
+			rmdir "$gadget/functions/$function" || return 1
+		fi
+	done
+
 	mkdir -p "$gadget/functions/rndis.usb0" || return 1
+	mkdir -p "$gadget/functions/acm.usb0" || return 1
 
 	write_attr "$gadget/idVendor" 0x0525 &&
 	write_attr "$gadget/idProduct" 0xa4a2 &&
@@ -31,13 +46,14 @@ setup_gadget() {
 	write_attr "$gadget/bcdUSB" 0x0200 &&
 	write_attr "$gadget/strings/0x409/serialnumber" CHIP &&
 	write_attr "$gadget/strings/0x409/manufacturer" CHIP &&
-	write_attr "$gadget/strings/0x409/product" "CHIP RNDIS" &&
+	write_attr "$gadget/strings/0x409/product" "CHIP RNDIS + ACM" &&
 	write_attr "$gadget/functions/rndis.usb0/dev_addr" 02:00:00:00:00:01 &&
 	write_attr "$gadget/functions/rndis.usb0/host_addr" 02:00:00:00:00:02 &&
-	write_attr "$gadget/configs/c.1/strings/0x409/configuration" "RNDIS" &&
+	write_attr "$gadget/configs/c.1/strings/0x409/configuration" "RNDIS + ACM" &&
 	write_attr "$gadget/configs/c.1/MaxPower" 250 || return 1
 
 	make_link "$gadget/functions/rndis.usb0" "$gadget/configs/c.1/rndis.usb0" || return 1
+	make_link "$gadget/functions/acm.usb0" "$gadget/configs/c.1/acm.usb0" || return 1
 
 	udc=
 	for path in /sys/class/udc/*; do
@@ -47,12 +63,7 @@ setup_gadget() {
 	done
 	[ -n "$udc" ] || return 1
 
-	bound=$(cat "$gadget/UDC") || return 1
-	if [ -z "$bound" ]; then
-		write_attr "$gadget/UDC" "$udc" || return 1
-	elif [ "$bound" != "$udc" ]; then
-		return 1
-	fi
+	write_attr "$gadget/UDC" "$udc" || return 1
 
 	iface=$(cat "$gadget/functions/rndis.usb0/ifname") || return 1
 	[ -n "$iface" ] || return 1
@@ -75,13 +86,15 @@ start() {
 
 stop() {
 	ebegin "Stopping USB RNDIS gadget"
-	if [ -e "$gadget/UDC" ]; then
-		write_attr "$gadget/UDC" "" || { eend 1; return 1; }
-	fi
-	if [ -e "$gadget/functions/rndis.usb0/ifname" ]; then
-		iface=$(cat "$gadget/functions/rndis.usb0/ifname")
-		if [ -n "$iface" ] && ip link show dev "$iface" >/dev/null 2>&1; then
-			ip link set dev "$iface" down || { eend 1; return 1; }
+	if [ -L "$gadget/configs/c.1/rndis.usb0" ]; then
+		if [ -e "$gadget/functions/rndis.usb0/ifname" ]; then
+			iface=$(cat "$gadget/functions/rndis.usb0/ifname")
+			if [ -n "$iface" ] && ip link show dev "$iface" >/dev/null 2>&1; then
+				ip link set dev "$iface" down || { eend 1; return 1; }
+			fi
+		fi
+		if [ -e "$gadget/UDC" ]; then
+			write_attr "$gadget/UDC" "" || { eend 1; return 1; }
 		fi
 	fi
 	eend 0

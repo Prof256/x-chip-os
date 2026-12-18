@@ -1,0 +1,101 @@
+#!/sbin/openrc-run
+
+description="USB NCM gadget"
+
+gadget=/sys/kernel/config/usb_gadget/chip
+
+depend() {
+	need localmount
+}
+
+write_attr() {
+	printf '%s' "$2" > "$1"
+}
+
+make_link() {
+	[ -L "$2" ] || ln -s "$1" "$2"
+}
+
+setup_gadget() {
+	mkdir -p /sys/kernel/config || return 1
+	mountpoint -q /sys/kernel/config || mount -t configfs configfs /sys/kernel/config || return 1
+
+	mkdir -p "$gadget" || return 1
+	bound=$(cat "$gadget/UDC") || return 1
+	if [ -n "$bound" ]; then
+		eerror "USB gadget is already bound to $bound"
+		return 1
+	fi
+
+	mkdir -p "$gadget/strings/0x409" || return 1
+	mkdir -p "$gadget/configs/c.1/strings/0x409" || return 1
+
+	for function in rndis.usb0 ncm.usb0 acm.usb0; do
+		rm -f "$gadget/configs/c.1/$function" || return 1
+		if [ -d "$gadget/functions/$function" ]; then
+			rmdir "$gadget/functions/$function" || return 1
+		fi
+	done
+
+	mkdir -p "$gadget/functions/ncm.usb0" || return 1
+	mkdir -p "$gadget/functions/acm.usb0" || return 1
+
+	write_attr "$gadget/idVendor" 0x0525 &&
+	write_attr "$gadget/idProduct" 0xa4a2 &&
+	write_attr "$gadget/bcdDevice" 0x0100 &&
+	write_attr "$gadget/bcdUSB" 0x0200 &&
+	write_attr "$gadget/strings/0x409/serialnumber" CHIP &&
+	write_attr "$gadget/strings/0x409/manufacturer" CHIP &&
+	write_attr "$gadget/strings/0x409/product" "CHIP NCM + ACM" &&
+	write_attr "$gadget/functions/ncm.usb0/dev_addr" 02:00:00:00:00:01 &&
+	write_attr "$gadget/functions/ncm.usb0/host_addr" 02:00:00:00:00:02 &&
+	write_attr "$gadget/configs/c.1/strings/0x409/configuration" "NCM + ACM" &&
+	write_attr "$gadget/configs/c.1/MaxPower" 250 || return 1
+
+	make_link "$gadget/functions/ncm.usb0" "$gadget/configs/c.1/ncm.usb0" || return 1
+	make_link "$gadget/functions/acm.usb0" "$gadget/configs/c.1/acm.usb0" || return 1
+
+	udc=
+	for path in /sys/class/udc/*; do
+		[ -e "$path" ] || continue
+		udc=${path##*/}
+		break
+	done
+	[ -n "$udc" ] || return 1
+
+	write_attr "$gadget/UDC" "$udc" || return 1
+
+	iface=$(cat "$gadget/functions/ncm.usb0/ifname") || return 1
+	[ -n "$iface" ] || return 1
+
+	# Without a DHCP server, configure the peer as 192.168.7.1/24.
+	ip link set dev "$iface" up &&
+	ip address replace 192.168.7.2/24 dev "$iface"
+}
+
+start() {
+	ebegin "Starting USB NCM gadget"
+	if setup_gadget; then
+		eend 0
+	else
+		eerror "Unable to configure the USB NCM gadget"
+		eend 1
+		return 1
+	fi
+}
+
+stop() {
+	ebegin "Stopping USB NCM gadget"
+	if [ -L "$gadget/configs/c.1/ncm.usb0" ]; then
+		if [ -e "$gadget/functions/ncm.usb0/ifname" ]; then
+			iface=$(cat "$gadget/functions/ncm.usb0/ifname")
+			if [ -n "$iface" ] && ip link show dev "$iface" >/dev/null 2>&1; then
+				ip link set dev "$iface" down || { eend 1; return 1; }
+			fi
+		fi
+		if [ -e "$gadget/UDC" ]; then
+			write_attr "$gadget/UDC" "" || { eend 1; return 1; }
+		fi
+	fi
+	eend 0
+}
