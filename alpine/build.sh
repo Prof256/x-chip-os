@@ -44,6 +44,7 @@ apk add --root "$ROOTFS" --repositories-file /tmp/repositories \
     alpine-base openrc \
     dbus dbus-openrc \
     connman connman-openrc wpa_supplicant \
+    busybox-extras \
     linux-firmware-rtl_bt \
     openssh-server openssh-server-common-openrc \
     sudo nano \
@@ -84,6 +85,8 @@ install -Dm644 firmware/LICENCE.rtlwifi_firmware.txt "$ROOTFS"/lib/firmware/LICE
 # --- USB gadget services ----------------------------------------------------
 install -Dm755 usb-rndis.init "$ROOTFS"/etc/init.d/usb-rndis
 install -Dm755 usb-ncm.init "$ROOTFS"/etc/init.d/usb-ncm
+install -Dm755 usb-dhcpd.init "$ROOTFS"/etc/init.d/usb-dhcpd
+install -Dm644 udhcpd-usb.conf "$ROOTFS"/etc/udhcpd-usb.conf
 
 # --- serial console --------------------------------------------------------
 # OpenRC doesn't auto-spawn a getty from the kernel `console=` cmdline the way

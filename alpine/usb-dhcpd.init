@@ -1,0 +1,8 @@
+#!/sbin/openrc-run
+
+description="DHCP server for the USB network gadget"
+
+command=/usr/sbin/udhcpd
+command_args="-f -S /etc/udhcpd-usb.conf"
+command_background=true
+pidfile=/run/usb-dhcpd.pid
