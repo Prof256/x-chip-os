@@ -27,6 +27,9 @@ setup_gadget() {
 		return 1
 	fi
 
+	mkdir -p "$gadget/os_desc" || return 1
+	rm -f "$gadget/os_desc/c.1" || return 1
+
 	mkdir -p "$gadget/strings/0x409" || return 1
 	mkdir -p "$gadget/configs/c.1/strings/0x409" || return 1
 
@@ -39,6 +42,7 @@ setup_gadget() {
 
 	mkdir -p "$gadget/functions/ncm.usb0" || return 1
 	mkdir -p "$gadget/functions/acm.usb0" || return 1
+	mkdir -p "$gadget/functions/ncm.usb0/os_desc/interface.ncm" || return 1
 
 	write_attr "$gadget/idVendor" 0x0525 &&
 	write_attr "$gadget/idProduct" 0xa4a2 &&
@@ -49,11 +53,16 @@ setup_gadget() {
 	write_attr "$gadget/strings/0x409/product" "CHIP NCM + ACM" &&
 	write_attr "$gadget/functions/ncm.usb0/dev_addr" 02:00:00:00:00:01 &&
 	write_attr "$gadget/functions/ncm.usb0/host_addr" 02:00:00:00:00:02 &&
+	write_attr "$gadget/functions/ncm.usb0/os_desc/interface.ncm/compatible_id" WINNCM &&
 	write_attr "$gadget/configs/c.1/strings/0x409/configuration" "NCM + ACM" &&
-	write_attr "$gadget/configs/c.1/MaxPower" 250 || return 1
+	write_attr "$gadget/configs/c.1/MaxPower" 250 &&
+	write_attr "$gadget/os_desc/use" 1 &&
+	write_attr "$gadget/os_desc/b_vendor_code" 0xcd &&
+	write_attr "$gadget/os_desc/qw_sign" MSFT100 || return 1
 
 	make_link "$gadget/functions/ncm.usb0" "$gadget/configs/c.1/ncm.usb0" || return 1
 	make_link "$gadget/functions/acm.usb0" "$gadget/configs/c.1/acm.usb0" || return 1
+	make_link "$gadget/configs/c.1" "$gadget/os_desc/c.1" || return 1
 
 	udc=
 	for path in /sys/class/udc/*; do
