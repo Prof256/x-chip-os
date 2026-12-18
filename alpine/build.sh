@@ -101,7 +101,7 @@ for svc in modules sysctl hostname bootmisc syslog swclock seedrng; do chroot "$
 # TLS cert -- e.g. `apk update` against dl-cdn -- reads as not trusted. It
 # keeps retrying until wifi is up; swclock then carries the synced time across
 # reboots.
-for svc in dbus connman sshd ntpd local usb-rndis; do chroot "$ROOTFS" rc-update add "$svc" default; done
+for svc in dbus connman sshd ntpd local usb-ncm; do chroot "$ROOTFS" rc-update add "$svc" default; done
 for svc in mount-ro killprocs savecache; do chroot "$ROOTFS" rc-update add "$svc" shutdown; done
 
 # --- boot.scr ----------------------------------------------------------
